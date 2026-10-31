@@ -81,6 +81,8 @@ def _contract(cfg, recording, entry, metrics, environment, max_windows):
                 "metrics": [m.as_dict() for m in metrics], "environment": environment,
                 "output_batch_mib": cfg.output_batch_mib, "max_windows": max_windows,
                 "output_dtypes": resolve_dtypes(cfg, [m.identifier for m in metrics])}
+    if entry.get("bad_segments"):
+        contract["bad_segments"] = entry["bad_segments"]
     if cfg.reference["method"] == "rest":
         forward = Path(cfg.reference["forward"])
         stat = forward.stat()
@@ -373,6 +375,8 @@ def _execute_batch(path, manifest, batch, prepared, calc, metrics, retry_failure
             valid = available_indices(prepared.details, n)
             try:
                 with _capture_metric_warnings() as window_warnings, redirect_stdout(sys.stderr):
+                    from ._segments import window_valid
+                    valid = window_valid(prepared.data, valid, start, stop, window, manifest["channels"])
                     while valid.size >= 2:
                         try:
                             from ._bands import window_band_views

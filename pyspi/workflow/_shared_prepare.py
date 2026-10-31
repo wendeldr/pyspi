@@ -102,7 +102,9 @@ class SharedPreparation:
 
     def __call__(self, recording, cfg, *, bands):
         started = perf_counter()
-        if cfg.reference['method'] not in SHAREABLE or self.max_bytes == 0:
+        # Bad segments make the reference change over time, so it no longer
+        # commutes with the band filters: those recordings are prepared directly.
+        if cfg.reference['method'] not in SHAREABLE or self.max_bytes == 0 or recording.bad_segments:
             return prepare_recording(recording, cfg, bands=bands)
         base_key = preparation_key(recording, cfg)
         union = self.band_unions.get(base_key, tuple(bands))

@@ -30,12 +30,14 @@ def prepare_band_views(data, cfg, bands, *, directory=None, block_bytes=16*2**20
 
     Channel blocks limit anonymous temporaries without creating time boundaries.
     Full-recording band arrays stay on disk and workers map the same files.
+    NaN samples (bad segments) are bridged for filtering and NaN again after.
     """
     from pathlib import Path
     import mmap
     import mne
     import numpy as np
     from ._prepare import FIR
+    from ._segments import filter_around_gaps
 
     views, details = {}, []
     rate = float(cfg.sampling_rate_hz)
@@ -47,14 +49,15 @@ def prepare_band_views(data, cfg, bands, *, directory=None, block_bytes=16*2**20
         if reused:
             views[(low, high)] = data
         elif directory is None:
-            views[(low, high)] = mne.filter.filter_data(
-                data, rate, low, high, copy=True, n_jobs=1, verbose="ERROR", **FIR)
+            views[(low, high)] = filter_around_gaps(data, lambda values: mne.filter.filter_data(
+                values, rate, low, high, copy=True, n_jobs=1, verbose="ERROR", **FIR))
         else:
             filename = Path(directory) / f"band-{number}.npy"
             out = np.lib.format.open_memmap(filename, mode="w+", dtype=np.float64, shape=data.shape)
             for start in range(0, len(data), block):
-                out[start:start+block] = mne.filter.filter_data(data[start:start+block], rate, low, high,
-                    copy=True, n_jobs=1, verbose="ERROR", **FIR)
+                out[start:start+block] = filter_around_gaps(data[start:start+block],
+                    lambda values: mne.filter.filter_data(values, rate, low, high, copy=True, n_jobs=1,
+                                                          verbose="ERROR", **FIR))
                 out.flush()
                 if hasattr(out._mmap, "madvise") and hasattr(mmap, "MADV_DONTNEED"):
                     out._mmap.madvise(mmap.MADV_DONTNEED)

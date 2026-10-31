@@ -9,6 +9,8 @@ import numpy as np
 from ._config import WorkflowError
 from ._edf import read_header, select_channels
 from ._reference import apply_shaft_reference, reference_plan, reference_details
+from ._segments import (apply_reference_by_interval, bridge, check_segments, cut, details as segment_details,
+                        outside, sample_spans)
 
 
 FIR = dict(method="fir", phase="zero", fir_window="hamming", fir_design="firwin",
@@ -80,6 +82,8 @@ def prepare_recording(recording, cfg, *, channels=None, bands=None):
     header = read_header(recording.path)
     selection = select_channels(header, recording.channels) if channels is None else channels
     names = [name for _, name in selection]
+    segments = getattr(recording, "bad_segments", ())
+    check_segments(segments, names, cfg.reference)
     output_names = reference_names(names, cfg.reference)
     target = float(cfg.sampling_rate_hz)
     # Header-only open establishes MNE's public unique-name mapping, including
@@ -108,6 +112,9 @@ def prepare_recording(recording, cfg, *, channels=None, bands=None):
             raise WorkflowError("MNE sample count disagrees with EDF header")
         if not np.isfinite(values).all():
             raise WorkflowError(f"{recording.path}: retained EEG signals contain nonfinite samples")
+        if segments:
+            # Filters see a straight line across marked samples, never the samples themselves.
+            bridge(values, sample_spans(segments, [names[p] for p, _ in members], rate, values.shape[1]))
         freqs = harmonics(rate, cfg.notch)
         if freqs:
             values = mne.filter.notch_filter(values, float(rate), freqs,
@@ -129,6 +136,10 @@ def prepare_recording(recording, cfg, *, channels=None, bands=None):
     taps = mne.filter.create_filter(None, target, low, high, verbose="ERROR", **FIR)
     prepared = mne.filter.filter_data(prepared, target, low, high, copy=False,
                                       n_jobs=1, verbose="ERROR", **FIR)
+    spans = sample_spans(segments, names, target, prepared.shape[1])
+    if spans:
+        return _prepare_marked(recording, cfg, bands, cut(prepared, spans), names, output_names, spans,
+                               segments, taps, group_details, started)
     raw = mne.io.RawArray(prepared, mne.create_info(names, target, "eeg"), copy="auto", verbose="ERROR")
     method = cfg.reference["method"]
     plan = reference_plan(names, cfg.reference)
@@ -154,13 +165,21 @@ def prepare_recording(recording, cfg, *, channels=None, bands=None):
         # applied even when window z-scoring is disabled.
     if not np.isfinite(data).all():
         raise WorkflowError("EEG preparation produced nonfinite samples")
+    return _finish(cfg, bands, data, names, output_names, plan, taps, group_details, started)
+
+
+def _finish(cfg, bands, data, names, output_names, plan, taps, group_details, started, extra=None):
+    """Preparation details and continuous band views of the referenced signal."""
+    from ._bands import prepare_band_views, scratch_directory
+    low, high = cfg.bandpass
+    target = float(cfg.sampling_rate_hz)
     details = {"sampling_rate_hz": target, "samples": data.shape[1], "units": "SI (EDF physical units)",
                "native_rate_groups": group_details, "reference": cfg.reference,
-               "reference_pool": names if method == "car" else None,
+               "reference_pool": names if cfg.reference["method"] == "car" else None,
                "bandpass": {"low_hz": low, "high_hz": high, **FIR, "taps": len(taps),
                             "lower_transition_hz": min(max(low * .25, 2), low),
                             "upper_transition_hz": min(max(high * .25, 2), target / 2 - high)},
-               "notch": {**cfg.notch, **FIR}, "resampling_method": "polyphase"}
+               "notch": {**cfg.notch, **FIR}, "resampling_method": "polyphase", **(extra or {})}
     if plan is not None:
         details["reference_geometry"] = reference_details(names, plan)
     band_directory = (TemporaryDirectory(prefix="pyspi-continuous-bands-", dir=scratch_directory(cfg))
@@ -170,3 +189,16 @@ def prepare_recording(recording, cfg, *, channels=None, bands=None):
     if band_details:
         details["continuous_bands"] = band_details
     return PreparedRecording(data, output_names, details, perf_counter() - started, views, band_directory)
+
+
+def _prepare_marked(recording, cfg, bands, prepared, names, output_names, spans, segments, taps, group_details,
+                    started):
+    """Reference a filtered signal whose marked samples are NaN, interval by interval."""
+    if output_names != names:
+        raise WorkflowError("bad segments need a reference that keeps the channel axis")
+    plan = reference_plan(names, cfg.reference)
+    data = apply_reference_by_interval(prepared, names, cfg.reference, spans)
+    if not np.isfinite(data[:, outside(spans, data.shape[1])]).all():
+        raise WorkflowError("EEG preparation produced nonfinite samples outside bad segments")
+    return _finish(cfg, bands, data, names, output_names, plan, taps, group_details, started,
+                   {"bad_segments": segment_details(segments, spans, names, cfg.sampling_rate_hz)})

@@ -345,8 +345,10 @@ resume. This permits bounded validation, not cohort execution or parallelization
   are excluded from the input rather than removed afterward.
 - Bad-channel exclusions apply to the entire recording, as confirmed by the
   user. Use one fixed selected channel set and order across all metrics and
-  windows in a recording/run. Window-specific channel removal is unnecessary
-  for this workflow.
+  windows in a recording/run. Later the user added bad segments: marked
+  stretches of a retained contact are NaN, leave the reference while marked,
+  and drop that contact from the windows they touch, at unchanged matrix size
+  (docs/workflow.md, "Fixed channel selection and metadata mapping").
 - Read-only inspection of `exploratory/stronger_networks/build_cache.py` found
   that it assumes the connectivity axes, `patient_info/electrode`, and SOZ
   arrays are already aligned. It removes infinities and selected extreme values

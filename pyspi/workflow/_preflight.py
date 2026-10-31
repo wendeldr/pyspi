@@ -69,6 +69,8 @@ def preflight(config) -> PreflightReport:
             if not patient.resolve().is_relative_to(cfg.dataset_directory.resolve()):
                 raise WorkflowError("patient path escapes dataset directory through a symlink")
             channels_from_metadata = dataset_selection(patient, header, recording.patient_id)
+            from ._segments import read_bad_segments
+            recording = replace(recording, bad_segments=read_bad_segments(patient))
             if recording.channels is not None:
                 explicit = select_channels(header, recording.channels)
                 canonical = select_channels(header, channels_from_metadata)
@@ -95,6 +97,8 @@ def preflight(config) -> PreflightReport:
     for recording, header, channels in selected:
         resolved_reference = resolve_reference(cfg, recording)
         output_names = reference_names([name for _, name in channels], resolved_reference)
+        from ._segments import check_segments
+        check_segments(recording.bad_segments, [name for _, name in channels], resolved_reference)
         reference = reference_plan(output_names, resolved_reference)
         available = reference[1].tolist() if reference is not None else [True] * len(output_names)
         matching = all(signal.rate == target for signal, _ in channels)
@@ -112,7 +116,9 @@ def preflight(config) -> PreflightReport:
                            "channels": [{"source_index": signal.index, "source_label": signal.label,
                                          "name": name, "native_sampling_rate_hz": float(signal.rate),
                                          "native_samples": header.records * signal.samples_per_record}
-                                        for signal, name in channels], "windows": windows})
+                                        for signal, name in channels], "windows": windows,
+                           **({"bad_segments": [list(s) for s in recording.bad_segments]}
+                              if recording.bad_segments else {})})
     # Refuse metrics whose parameters cannot produce an estimate for these
     # windows (for example a frequency band with no bins) before reading samples.
     window_samples = int(cfg.window_seconds * target)

@@ -98,6 +98,8 @@ def _compute(job):
     with open(os.devnull, "w") as quiet, redirect_stdout(quiet), redirect_stderr(quiet):
         try:
             with _capture_metric_warnings() as emitted:
+                from ._segments import window_valid
+                valid = window_valid(data, valid, window*step, window*step+length, window, names)
                 while valid.size >= 2:
                     try:
                         start, stop = window*step, window*step+length

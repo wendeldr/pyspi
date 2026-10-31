@@ -145,6 +145,7 @@ class Recording:
     patient_id: str
     recording_id: str
     channels: tuple | None
+    bad_segments: tuple = ()  # ((contact, start_sec, end_sec), ...) from dataset metadata (_segments.py)
 
 
 @dataclass(frozen=True)

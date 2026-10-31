@@ -17,6 +17,8 @@ def dataset_address(cfg, recording, entry):
                 "bandpass": cfg.bandpass, "notch": cfg.notch,
                 "sampling_rate_hz": float(cfg.sampling_rate_hz),
                 "channels": entry["channels"], "output_channels": entry["output_channels"]}
+    if entry.get("bad_segments"):
+        settings["bad_segments"] = entry["bad_segments"]
     signature = hashlib.sha256(json.dumps(settings, sort_keys=True, separators=(",", ":"),
                                         allow_nan=False).encode()).hexdigest()[:16]
     preprocessing = f"{'detrend' if cfg.detrend else 'nodetrend'}-{'zscore' if cfg.zscore else 'noscale'}"

@@ -140,7 +140,23 @@ skipped signal names. Untyped/misnamed contacts require explicit metadata or
 selection. Annotation signals cannot be selected as calculation channels.
 
 Bad-channel decisions apply to the entire recording. The data lake decides the
-exclusions; preflight consumes the resulting fixed list. The report retains each
+exclusions; preflight consumes the resulting fixed list. Bad segments are the one
+exception: `patient_info/bad_segments` (contact, start_sec, end_sec) marks
+stretches of a retained contact's signal as not used (`_segments.py`). They are
+NaN in the prepared signal sample for sample. Before each filter (notch,
+resampling, bandpass, band views) a marked stretch is bridged with a straight
+line between its edge samples, and afterwards it is NaN again, so the filter
+spreads none of it. The reference is formed interval by interval against the
+contacts not marked there (car, laplacian, shaft_average, adaptive_local and
+none; other references refuse marked recordings), so a marked contact is out of
+everyone's reference while it is marked. A window leaves out each contact with a
+marked sample in it: its row and column are NaN, matrix size and order are
+unchanged, and the window's diagnostics name it. Measures that use all
+contacts at once (Precision, PartialCorrelation, shrinkage covariances) then
+condition on the contacts present in that window. Marked recordings skip the
+experiment's shared preparation cache, because a reference that changes over
+time does not commute with the band filters. The segments are part of the run
+contract and dataset signature; recordings without them are unchanged. The report retains each
 selected source index, original EDF label, output name, native rate, and sample
 count. This is the identity/order contract for aligning later matrices with
 electrode metadata. Clinical metadata and edge-direction interpretation are not
