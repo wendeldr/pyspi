@@ -143,19 +143,20 @@ Bad-channel decisions apply to the entire recording. The data lake decides the
 exclusions; preflight consumes the resulting fixed list. Bad segments are the one
 exception: `patient_info/bad_segments` (contact, start_sec, end_sec) marks
 stretches of a retained contact's signal as not used (`_segments.py`). They are
-NaN in the prepared signal sample for sample. Before each filter (notch,
-resampling, bandpass, band views) a marked stretch is bridged with a straight
-line between its edge samples, and afterwards it is NaN again, so the filter
-spreads none of it. The reference is formed interval by interval against the
+NaN in the prepared signal sample for sample. Before any filter a marked
+stretch is bridged with a straight line between its edge samples; every filter
+(notch, resampling, bandpass, band views) runs on that, and afterwards the
+marked samples are NaN again, so no filter spreads them. The reference comes
+after every filter, formed interval by interval against the
 contacts not marked there (car, laplacian, shaft_average, adaptive_local and
 none; other references refuse marked recordings), so a marked contact is out of
 everyone's reference while it is marked. A window leaves out each contact with a
 marked sample in it: its row and column are NaN, matrix size and order are
 unchanged, and the window's diagnostics name it. Measures that use all
 contacts at once (Precision, PartialCorrelation, shrinkage covariances) then
-condition on the contacts present in that window. Marked recordings skip the
-experiment's shared preparation cache, because a reference that changes over
-time does not commute with the band filters. The segments are part of the run
+condition on the contacts present in that window. Because nothing is filtered
+after the reference, marked recordings use the experiment's shared preparation
+cache like any other, with identical results. The segments are part of the run
 contract and dataset signature; recordings without them are unchanged. The report retains each
 selected source index, original EDF label, output name, native rate, and sample
 count. This is the identity/order contract for aligning later matrices with
@@ -329,14 +330,21 @@ The continuous preparation order is fixed:
 2. Apply native-rate MNE FIR harmonic notches.
 3. Resample mismatches using MNE polyphase, before windowing.
 4. Apply continuous MNE zero-phase FIR bandpass at the target rate.
-5. Apply the configured reference to actual data.
-6. Define windows chronologically, then use Calculator's existing detrend-then-z-score
+5. Filter the continuous band views (below) from the unreferenced bandpassed signal.
+6. Apply the configured reference to the bandpassed signal and to each band view.
+   Filtering comes first so that a reference that changes over time (bad
+   segments) never passes through a filter; with a fixed reference the order
+   makes no difference beyond rounding. References applied through MNE
+   (channels, mapping, REST, bipolar) are fixed and are applied before the band
+   views, as before.
+7. Define windows chronologically, then use Calculator's existing detrend-then-z-score
    preprocessing per window (`ddof=1`). All requested metrics share that window's
    Data and intermediate caches. Every new window gets a fresh Data/cache.
    Parallel completion order can differ; stored window axes retain chronological order.
 
 Metrics with explicit `continuous_bands` requirements add shared continuous
-band views after rereferencing and before window slicing. For example,
+band views, filtered before the reference and referenced in the same way,
+before window slicing. For example,
 `PowerEnvelopeCorrelation(band=[30, 70])` uses 30–70 Hz input rather than the
 broadband window. Each band must fit inside the configured broad passband and
 below Nyquist. A band identical to the workflow passband reuses that signal.

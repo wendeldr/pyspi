@@ -7,7 +7,7 @@ import pytest
 from seeg_dataset import create_patient, open_run
 from pyspi.workflow import load_config, preflight, run, WorkflowError
 from pyspi.workflow._prepare import prepare_recording
-from pyspi.workflow._segments import apply_reference_by_interval, filter_around_gaps, intervals
+from pyspi.workflow._segments import apply_reference_by_interval, bridge, intervals
 
 RATE, RECORDS = 256, 20
 LABELS = ("EEG A1", "EEG A2", "EEG A3", "EEG A4")
@@ -81,13 +81,11 @@ def test_local_references_change_rule_while_a_neighbour_is_marked():
     np.testing.assert_allclose(out[2, 20:], source[2, 20:] - (source[1, 20:] + source[3, 20:]) / 2)
 
 
-def test_filtering_around_gaps_restores_them_and_leaves_complete_rows_alone():
-    values = np.arange(12, dtype=float).reshape(2, 6)
-    values[0, 2:4] = np.nan
-    seen = []
-    out = filter_around_gaps(values, lambda v: seen.append(v.copy()) or v * 2)
-    np.testing.assert_array_equal(seen[0][0], [0, 1, 2, 3, 4, 5])  # a straight line between 1 and 4
-    assert np.isnan(out[0, 2:4]).all() and out[1].tolist() == [12, 14, 16, 18, 20, 22]
+def test_bridge_is_a_straight_line_between_the_samples_around_a_span():
+    values = np.array([[0., 1, 9, 9, 4, 5], [7, 7, 7, 7, 7, 7]])
+    bridge(values, {0: [(2, 4)], 1: [(0, 2)]})
+    np.testing.assert_array_equal(values[0], [0, 1, 2, 3, 4, 5])
+    np.testing.assert_array_equal(values[1, :2], [7, 7])  # at the start: the first sample after it
 
 
 def dataset(tmp_path, segments):
@@ -142,12 +140,33 @@ def test_parallel_workers_and_the_shared_cache_give_the_same_marked_results(edf,
     [two] = run(parallel)
     first, second = open_run(one), open_run(two)
     np.testing.assert_array_equal(first.load(first.metrics[0]), second.load(second.metrics[0]))
-    recording = preflight(serial).configuration.recordings[0]
+
+
+
+@pytest.mark.parametrize("segments", [None, [("A2", 8.2, 9.), ("A3", 0., 1.5)]])
+@pytest.mark.parametrize("reference", ["car", {"method": "adaptive_local"},
+                                       {"method": "shaft_average", "shafts": "metadata"}])
+def test_the_shared_cache_and_direct_preparation_are_identical(edf, execution_config, tmp_path, segments,
+                                                               reference):
+    from pyspi.workflow._shared_prepare import SharedPreparation
+    root = dataset(tmp_path, segments)
+    cfg = load_config(lake_config(execution_config, source(edf), root, reference=reference))
+    report = preflight(cfg)
+    recording = report.configuration.recordings[0]
+    job = replace(report.configuration, reference=report.recordings[0]["reference"])
+    bands = ((8, 30), (2, 80))  # one band equal to the bandpass
     cache = SharedPreparation(max_bytes=2**30, band_unions={})
-    shared = cache(recording, serial, bands=())
-    direct = prepare_recording(recording, serial, bands=())
+    shared = cache(recording, job, bands=bands)
+    direct = prepare_recording(recording, job, bands=bands)
+    assert cache.stats["base_misses"] == 1
     np.testing.assert_array_equal(shared.data, direct.data)
-    assert cache.stats["base_misses"] == 0  # marked recordings are prepared directly
+    for band in bands:
+        np.testing.assert_array_equal(shared.bands[band], direct.bands[band])
+    marked = np.isnan(direct.data)
+    assert marked.any() == bool(segments)
+    if segments:
+        assert marked[1, int(8.2 * RATE):int(9 * RATE)].all() and marked[2, :int(1.5 * RATE)].all()
+        assert np.isnan(direct.bands[(8, 30)][1, int(8.2 * RATE):int(9 * RATE)]).all()
     cache.close()
 
 

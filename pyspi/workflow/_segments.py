@@ -14,8 +14,9 @@ import numpy as np
 
 from ._config import WorkflowError
 
-# References resolved by MNE cannot exclude a contact for part of the recording.
-SUPPORTED_REFERENCES = ("none", "car", "laplacian", "shaft_average", "adaptive_local")
+# References applied after every filter, which can leave a contact out for part
+# of the recording. Those resolved by MNE (channels, mapping, rest, bipolar) cannot.
+FILTER_FIRST = SUPPORTED_REFERENCES = ("none", "car", "laplacian", "shaft_average", "adaptive_local")
 
 
 def read_bad_segments(patient):
@@ -94,22 +95,55 @@ def cut(values, spans):
     return values
 
 
-def missing_spans(values):
-    """Sample ranges of NaN runs by row, for rows that have any."""
-    spans = {}
-    for row in np.flatnonzero(~np.isfinite(values).all(axis=1)):
-        missing = np.concatenate(([False], ~np.isfinite(values[row]), [False]))
-        edges = np.flatnonzero(np.diff(missing.astype(np.int8)))
-        spans[int(row)] = list(zip(edges[::2].tolist(), edges[1::2].tolist()))
-    return spans
+def marked_spans(details, names):
+    """Sample spans by channel position from preparation details (see details())."""
+    marked = details.get("bad_segments", {}).get("samples_at_target_rate", {})
+    position = {name: i for i, name in enumerate(names)}
+    return {position[name]: [tuple(span) for span in ranges] for name, ranges in marked.items()}
 
 
-def filter_around_gaps(values, apply):
-    """apply(values) with NaN runs bridged first and NaN again afterwards."""
-    spans = missing_spans(values)
-    if not spans:
-        return apply(values)
-    return cut(apply(bridge(np.array(values, dtype=np.float64), spans)), spans)
+def reference_array(source, names, reference, spans, path=None, block_bytes=16 * 2**20):
+    """source referenced in time blocks (exact: every reference is instantaneous),
+    in memory or as a file at path. Without spans the reference is fixed;
+    with them each block is referenced interval by interval."""
+    from ._reference import apply_shaft_reference, reference_plan
+
+    if path is None:
+        out = np.empty(source.shape, dtype=np.float64)
+    else:
+        out = np.lib.format.open_memmap(path, mode="w+", dtype=np.float64, shape=source.shape)
+    block = max(1, block_bytes // (len(source) * 8))
+    plan = None if spans else reference_plan(names, reference)
+    for start in range(0, source.shape[1], block):
+        stop = min(source.shape[1], start + block)
+        values = source[:, start:stop]
+        if spans:
+            local = {row: [(max(a, start) - start, min(b, stop) - start) for a, b in ranges if a < stop and b > start]
+                     for row, ranges in spans.items()}
+            out[:, start:stop] = apply_reference_by_interval(values, names, reference,
+                                                             {r: s for r, s in local.items() if s})
+        elif reference["method"] == "car":
+            out[:, start:stop] = values - values.mean(axis=0, keepdims=True)
+        elif reference["method"] == "none":
+            out[:, start:stop] = values
+        else:
+            out[:, start:stop] = apply_shaft_reference(values, names, reference, plan)
+        if path is not None:
+            _release_pages(out)
+    if path is None:
+        return out
+    # Scratch is private until this function returns. Sync once after completing
+    # the array, rather than fsyncing the entire mapped file after every block.
+    out.flush()
+    del out
+    _release_pages(source)
+    return np.load(path, mmap_mode="r")
+
+
+def _release_pages(values):
+    import mmap
+    if isinstance(values, np.memmap) and hasattr(values._mmap, "madvise") and hasattr(mmap, "MADV_DONTNEED"):
+        values._mmap.madvise(mmap.MADV_DONTNEED)
 
 
 def intervals(spans, length):
@@ -166,7 +200,7 @@ def apply_reference_by_interval(source, names, reference, spans):
             if len(rows) > 1:
                 out[rows, start:stop] = values - values.mean(axis=0, keepdims=True)
             continue
-        definition = _restricted(reference, kept)
+        definition = _restricted(reference, kept) if marked else reference
         plan = reference_plan(kept, definition)
         result = apply_shaft_reference(values, kept, definition, plan)
         available = plan[1]
@@ -193,6 +227,6 @@ def details(segments, spans, names, rate):
                                        for row, ranges in sorted(spans.items())},
             "marked_samples": int(sum(b - a for ranges in spans.values() for a, b in ranges)),
             "sampling_rate_hz": float(rate),
-            "filtering": "linear bridge between edge samples before each filter; NaN again after",
-            "reference": "each interval against the contacts not marked in it",
+            "filtering": "linear bridge between edge samples before any filter; NaN after every filter",
+            "reference": "after every filter, each interval against the contacts not marked in it",
             "windows": "a contact with any marked sample in a window is left out of that window"}

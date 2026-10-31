@@ -1,5 +1,6 @@
 """Continuous band preparation, shared views, and serial/spawn integration."""
 
+from dataclasses import replace
 from unittest.mock import patch
 
 import mne
@@ -39,9 +40,13 @@ def test_unique_continuous_bands_match_independent_full_record_filter(band_confi
     assert filtering.call_count == 4  # one broad pass and three distinct metric bands
     assert set(prepared.bands) == {(16., 30.), (30., 70.), (70., 150.)}
     assert len(prepared.details["continuous_bands"]) == 3
+    unreferenced = prepare_recording(cfg.recordings[0], replace(cfg, reference={"method": "none"}))
     for band, actual in prepared.bands.items():
+        # Bands are filtered before the common average; the other order differs only by rounding.
+        filtered = mne.filter.filter_data(unreferenced.data, 512, *band, n_jobs=1, verbose="ERROR", **FIR)
+        np.testing.assert_array_equal(actual, filtered - filtered.mean(axis=0, keepdims=True))
         expected = mne.filter.filter_data(prepared.data, 512, *band, n_jobs=1, verbose="ERROR", **FIR)
-        np.testing.assert_array_equal(actual, expected)
+        np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-12 * np.abs(expected).max())
     # Explicitly check window boundaries: preparation is not filtering each slice.
     start, stop = 512, 768
     separately_filtered = mne.filter.filter_data(prepared.data[:, start:stop], 512, 30, 70,

@@ -1,8 +1,10 @@
 """Bounded, invocation-local disk cache for compatible continuous preparation.
 
-Only time-independent linear references commute with the continuous band FIRs.
-Other references use the existing preparation path. Window normalization never
-enters this cache: it is still performed separately by each homogeneous job.
+The unreferenced preparation (every filter, bad segments NaN) is computed once
+per recording; each reference is then applied to it as in prepare_recording,
+which filters before referencing too, so cached and direct results are the
+same. References applied through MNE use the direct path. Window normalization
+never enters this cache: it is still performed separately by each homogeneous job.
 """
 
 from collections import OrderedDict
@@ -18,8 +20,7 @@ from time import perf_counter
 import numpy as np
 
 from ._bands import scratch_directory
-from ._prepare import PreparedRecording, prepare_recording
-from ._reference import apply_shaft_reference, reference_plan, reference_details
+from ._prepare import PreparedRecording, prepare_recording, reference_prepared
 
 
 SHAREABLE = {"none", "car", "adaptive_local", "shaft_average", "laplacian"}
@@ -29,6 +30,7 @@ def preparation_key(recording, cfg):
     from ._run import _source_identity
     identity = dict(source=_source_identity(recording.path), channels=recording.channels,
                     patient=recording.patient_id, recording=recording.recording_id,
+                    bad_segments=[list(s) for s in recording.bad_segments],
                     sampling_rate_hz=str(cfg.sampling_rate_hz), bandpass=cfg.bandpass, notch=cfg.notch)
     return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
 
@@ -41,27 +43,6 @@ def _disk_array(path, values):
 def _release_pages(values):
     if isinstance(values, np.memmap) and hasattr(values._mmap, "madvise") and hasattr(mmap, "MADV_DONTNEED"):
         values._mmap.madvise(mmap.MADV_DONTNEED)
-
-
-def _reference_array(source, names, reference, directory, name, block_bytes=16*2**20):
-    """Time blocking is exact for fixed instantaneous reference weights."""
-    path = Path(directory)/name
-    out = np.lib.format.open_memmap(path, mode="w+", dtype=np.float64, shape=source.shape)
-    block = max(1, block_bytes//(len(source)*8))
-    plan = reference_plan(names, reference)
-    for start in range(0, source.shape[1], block):
-        values = source[:, start:start+block]
-        if reference['method'] == 'car':
-            out[:, start:start+block] = values-values.mean(axis=0, keepdims=True)
-        else:
-            out[:, start:start+block] = apply_shaft_reference(values, names, reference, plan)
-        _release_pages(out)
-    # Scratch is private until this function returns. Sync once after completing
-    # the array, rather than fsyncing the entire mapped file after every block.
-    out.flush()
-    del out
-    _release_pages(source)
-    return np.load(path, mmap_mode="r")
 
 
 class SharedPreparation:
@@ -102,9 +83,7 @@ class SharedPreparation:
 
     def __call__(self, recording, cfg, *, bands):
         started = perf_counter()
-        # Bad segments make the reference change over time, so it no longer
-        # commutes with the band filters: those recordings are prepared directly.
-        if cfg.reference['method'] not in SHAREABLE or self.max_bytes == 0 or recording.bad_segments:
+        if cfg.reference['method'] not in SHAREABLE or self.max_bytes == 0:
             return prepare_recording(recording, cfg, bands=bands)
         base_key = preparation_key(recording, cfg)
         union = self.band_unions.get(base_key, tuple(bands))
@@ -135,16 +114,8 @@ class SharedPreparation:
                 # Same files must not count twice in the retained cache budget.
             else:
                 directory = TemporaryDirectory(prefix='pyspi-reference-', dir=scratch_directory(cfg))
-                data = _reference_array(base.data, base.channel_names, cfg.reference, directory.name, 'base.npy')
-                views = {band: data if values is base.data else _reference_array(
-                    values, base.channel_names, cfg.reference, directory.name, f'band-{i}.npy')
-                    for i, (band, values) in enumerate(base.bands.items())}
-                details = deepcopy(base.details)
-                details['reference'] = deepcopy(cfg.reference)
-                details['reference_pool'] = base.channel_names if cfg.reference['method'] == 'car' else None
-                details['reference_geometry'] = reference_details(base.channel_names, reference_plan(base.channel_names, cfg.reference))
-                details['shared_band_operation_order'] = 'continuous band FIR then fixed instantaneous reference (commuting linear operations)'
-                cached = PreparedRecording(data, list(base.channel_names), details, perf_counter()-started, views, directory)
+                cached = reference_prepared(base, cfg, directory=directory, started=started)
+                _release_pages(base.data)
                 self._put(reference_key, cached)
         # The worker pool may replace mapping objects. Never expose the cache's
         # mutable wrapper/dictionaries; retain the directory owner until done.
