@@ -14,7 +14,11 @@ notch: {enabled: true, line_frequency_hz: 60, width_hz: 1, transition_hz: 1}
 window: {length_seconds: 0.5, step_seconds: 0.5}
 reference: car
 preprocessing: {detrend: true, zscore: true}
-output_batch_mib: 128
+# Workers only share the windows of one batch, so a batch must hold several
+# windows per worker. At 128 MiB the 249-contact car-normalized batch was 2
+# windows and only 2 of 32 workers ran. 4096 MiB gives it 86; smaller
+# patients get more. The parent holds one batch in memory while writing it.
+output_batch_mib: 4096
 execution:
   # Trial worker count; the report's memory peak decides the cohort setting.
   workers: 32
