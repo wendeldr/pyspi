@@ -1,0 +1,257 @@
+# UC cs-gpu-00 cohort run: final experiment (6 groups, 239 outputs per window) on all
+# 69 baseline EDFs, i.e. every EDF except excluded_patients.csv (004, 024, 025).
+# Settings equal final_experiment_absolute.yaml except paths and worker count.
+# Home is /home2/wendeldr (NFS). Nothing is written under / : scratch and TMPDIR
+# go to ~/tmp/pyspi; outputs go to the data lake's dataset_dir
+# (~/data/IEEG/connectivity), archives to ~/data/IEEG/connectivity-archives.
+# workers: 32 is a starting value; set it from the timing run (uc_server_timing.yaml).
+version: 1
+output_dtype: float32
+recordings:
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/001_Baseline.EDF
+  patient_id: '001'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/006_Baseline.EDF
+  patient_id: '006'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/008_Baseline.EDF
+  patient_id: '008'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/009_Baseline.EDF
+  patient_id: '009'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/010_Baseline.EDF
+  patient_id: '010'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/011_Baseline.EDF
+  patient_id: '011'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/012_Baseline.EDF
+  patient_id: '012'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/013_Baseline.EDF
+  patient_id: '013'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/014_Baseline.EDF
+  patient_id: '014'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/016_Baseline.EDF
+  patient_id: '016'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/017_Baseline.EDF
+  patient_id: '017'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/018_Baseline.EDF
+  patient_id: '018'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/019_Baseline.EDF
+  patient_id: '019'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/020_Baseline.EDF
+  patient_id: '020'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/022_Baseline.EDF
+  patient_id: '022'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/026_Baseline.EDF
+  patient_id: '026'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/027_Baseline.EDF
+  patient_id: '027'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/028_Baseline.EDF
+  patient_id: '028'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/030_Baseline.EDF
+  patient_id: '030'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/031_Baseline.EDF
+  patient_id: '031'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/033_Baseline.EDF
+  patient_id: '033'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/034_Baseline.EDF
+  patient_id: '034'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/035_Baseline.EDF
+  patient_id: '035'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/036_Baseline.EDF
+  patient_id: '036'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/037_Baseline.EDF
+  patient_id: '037'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/038_Baseline.EDF
+  patient_id: '038'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/039_Baseline.EDF
+  patient_id: '039'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/040_Baseline.EDF
+  patient_id: '040'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/041_Baseline.EDF
+  patient_id: '041'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/043_Baseline.EDF
+  patient_id: '043'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/047_Baseline.EDF
+  patient_id: '047'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/051_Baseline.EDF
+  patient_id: '051'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/055_Baseline.EDF
+  patient_id: '055'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/060_Baseline.EDF
+  patient_id: '060'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/062_Baseline.EDF
+  patient_id: '062'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/064_Baseline.EDF
+  patient_id: '064'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/066_Baseline.EDF
+  patient_id: '066'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/069_Baseline.EDF
+  patient_id: '069'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/072_Baseline.EDF
+  patient_id: '072'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/073_Baseline.EDF
+  patient_id: '073'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/074_Baseline.EDF
+  patient_id: '074'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/075_Baseline.EDF
+  patient_id: '075'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/077_Baseline.EDF
+  patient_id: '077'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/078_Baseline.EDF
+  patient_id: '078'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/079_Baseline.EDF
+  patient_id: '079'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/081_Baseline.EDF
+  patient_id: '081'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/082_Baseline.EDF
+  patient_id: '082'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/083_Baseline.EDF
+  patient_id: '083'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/086_Baseline.EDF
+  patient_id: '086'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/087_Baseline.EDF
+  patient_id: '087'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/089_Baseline.EDF
+  patient_id: '089'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/090_Baseline.EDF
+  patient_id: '090'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/091_Baseline.EDF
+  patient_id: '091'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/092_Baseline.EDF
+  patient_id: '092'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/094_Baseline.EDF
+  patient_id: '094'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/095_Baseline.EDF
+  patient_id: '095'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/096_Baseline.EDF
+  patient_id: '096'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/098_Baseline.EDF
+  patient_id: '098'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/099_Baseline.EDF
+  patient_id: '099'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/100_Baseline.EDF
+  patient_id: '100'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/101_Baseline.EDF
+  patient_id: '101'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/102_Baseline.EDF
+  patient_id: '102'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/105_Baseline.EDF
+  patient_id: '105'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/106_Baseline.EDF
+  patient_id: '106'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/108_Baseline.EDF
+  patient_id: '108'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/109_Baseline.EDF
+  patient_id: '109'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/111_Baseline.EDF
+  patient_id: '111'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/112_Baseline.EDF
+  patient_id: '112'
+  recording_id: baseline
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/113_Baseline.EDF
+  patient_id: '113'
+  recording_id: baseline
+sampling_rate_hz: 2048
+bandpass: {low_hz: 0.5, high_hz: 500}
+notch: {enabled: true, line_frequency_hz: 60, width_hz: 1, transition_hz: 1}
+window: {length_seconds: 0.5, step_seconds: 0.5}
+reference: car
+preprocessing: {detrend: true, zscore: true}
+output_batch_mib: 128
+execution:
+  # Window workers per group; patients and groups run one after another.
+  workers: 32
+  threads_per_worker: 1
+  spectral_cache_mib: 256
+  # Disk filesystem, not /tmp (which may be a small RAM-backed filesystem).
+  scratch_directory: /home2/wendeldr/tmp/pyspi/scratch
+sharing:
+  # Disk cache, not a RAM allocation; enough to retain the larger base and bands.
+  preparation_cache_mib: 16384
+run_name: final-reviewed
+dataset:
+  data_lake_config: /home2/wendeldr/git/seeg-data-lake/config.toml
+groups:
+  car-normalized:
+    metrics: {config: /home2/wendeldr/git/pyspi/pyspi/workflow/reviewed.yaml}
+  car-amplitude:
+    metrics: {config: /home2/wendeldr/git/pyspi/pyspi/workflow/amplitude_sensitivity.yaml}
+    preprocessing: {zscore: false}
+  local-normalized:
+    metrics: {config: /home2/wendeldr/git/pyspi/pyspi/workflow/additional_candidates.yaml}
+    reference: adaptive_local
+  local-amplitude:
+    metrics: {config: /home2/wendeldr/git/pyspi/pyspi/workflow/log_scale.yaml}
+    reference: adaptive_local
+    preprocessing: {zscore: false}
+  shaft-normalized:
+    metrics: {config: /home2/wendeldr/git/pyspi/pyspi/workflow/shaft_candidates.yaml}
+    reference: {method: shaft_average, shafts: metadata}
+  shaft-amplitude:
+    metrics: {config: /home2/wendeldr/git/pyspi/pyspi/workflow/log_scale.yaml}
+    reference: {method: shaft_average, shafts: metadata}
+    preprocessing: {zscore: false}

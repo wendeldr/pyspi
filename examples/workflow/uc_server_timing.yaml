@@ -1,0 +1,50 @@
+# UC cs-gpu-00 timing run: patient 111 (249 contacts, the largest) with a window
+# limit, written to ~/tmp/pyspi/timing instead of the real dataset folder.
+# Measures preparation on NFS, per-window speed and memory at the chosen worker count.
+# Before running: mkdir -p ~/tmp/pyspi/timing && cp -r ~/data/IEEG/connectivity/111.zarr ~/tmp/pyspi/timing/
+version: 1
+output_dtype: float32
+recordings:
+- path: /home2/wendeldr/data/IEEG/baseline_edfs/111_Baseline.EDF
+  patient_id: '111'
+  recording_id: baseline
+sampling_rate_hz: 2048
+bandpass: {low_hz: 0.5, high_hz: 500}
+notch: {enabled: true, line_frequency_hz: 60, width_hz: 1, transition_hz: 1}
+window: {length_seconds: 0.5, step_seconds: 0.5}
+reference: car
+preprocessing: {detrend: true, zscore: true}
+output_batch_mib: 128
+execution:
+  # Trial worker count; the report's memory peak decides the cohort setting.
+  workers: 32
+  threads_per_worker: 1
+  spectral_cache_mib: 256
+  # Disk filesystem, not /tmp (which may be a small RAM-backed filesystem).
+  scratch_directory: /home2/wendeldr/tmp/pyspi/scratch
+sharing:
+  # Disk cache, not a RAM allocation; enough to retain the larger base and bands.
+  preparation_cache_mib: 16384
+run_name: final-reviewed
+dataset:
+  directory: /home2/wendeldr/tmp/pyspi/timing
+groups:
+  car-normalized:
+    metrics: {config: /home2/wendeldr/git/pyspi/pyspi/workflow/reviewed.yaml}
+  car-amplitude:
+    metrics: {config: /home2/wendeldr/git/pyspi/pyspi/workflow/amplitude_sensitivity.yaml}
+    preprocessing: {zscore: false}
+  local-normalized:
+    metrics: {config: /home2/wendeldr/git/pyspi/pyspi/workflow/additional_candidates.yaml}
+    reference: adaptive_local
+  local-amplitude:
+    metrics: {config: /home2/wendeldr/git/pyspi/pyspi/workflow/log_scale.yaml}
+    reference: adaptive_local
+    preprocessing: {zscore: false}
+  shaft-normalized:
+    metrics: {config: /home2/wendeldr/git/pyspi/pyspi/workflow/shaft_candidates.yaml}
+    reference: {method: shaft_average, shafts: metadata}
+  shaft-amplitude:
+    metrics: {config: /home2/wendeldr/git/pyspi/pyspi/workflow/log_scale.yaml}
+    reference: {method: shaft_average, shafts: metadata}
+    preprocessing: {zscore: false}
