@@ -30,8 +30,9 @@ preprocessing: {detrend: true, zscore: true}
 
 Alternatively use `dataset: {directory: /path/to/built/dataset}`. Choose exactly
 one destination source. Relative paths in a data-lake TOML resolve against that
-file. Its `dataset_dir` must be set; the corrected `config_redo.toml` intentionally
-has no destination yet, so selecting it currently fails clearly. Pyspi never
+file. Its `dataset_dir` must be set. The data lake's `config.toml` is the reviewed
+input set for new calculations; `config_proposal.toml` is the historical set behind
+the proposal's connectivity and the earlier reviews. Pyspi never
 invokes the metadata builder. Omit `output_directory` and standalone `metadata`
 in dataset mode.
 

@@ -38,7 +38,7 @@ def compare(a, b):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cache', type=Path, default=Path('/tmp/pyspi-candidate-pilot'))
-    parser.add_argument('--dataset', type=Path, default=Path('/home/dan/data/IEEG/connectivity'))
+    parser.add_argument('--dataset', type=Path, default=Path('/home/dan/data/IEEG/proposal'))
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
     if args.out.resolve().is_relative_to(args.dataset.resolve()):

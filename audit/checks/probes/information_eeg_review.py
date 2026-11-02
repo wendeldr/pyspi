@@ -70,7 +70,7 @@ def main():
     parser.add_argument('--recheck-gaussian',action='store_true',
         help='Recheck changed numerical guards only; preserve the initial pilot and symbolic results.')
     args=parser.parse_args()
-    root=Path('/home/dan/data/IEEG/connectivity')
+    root=Path('/home/dan/data/IEEG/proposal')
     destination=ROOT/('audit/briefing/information_eeg_conditioning_review.json' if args.recheck_gaussian
                      else 'audit/briefing/information_eeg_review.json')
     sources=['pyspi/_gaussian_history.py','pyspi/_symbolic.py','pyspi/statistics/infotheory.py']

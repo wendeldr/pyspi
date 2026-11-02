@@ -25,7 +25,7 @@ from spectral_window_smoothing import read_eeg
 
 
 def main():
-    root = Path("/home/dan/data/IEEG/connectivity")
+    root = Path("/home/dan/data/IEEG/proposal")
     patients = []
     for patient in ("001", "041", "096"):
         print("Preparing", patient, flush=True)

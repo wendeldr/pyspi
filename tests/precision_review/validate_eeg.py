@@ -26,7 +26,7 @@ def hashes(path):
 
 def main():
     scratch=ROOT/'.candidate-scratch/precision'
-    source=Path('/home/dan/data/IEEG/connectivity/001.zarr')
+    source=Path('/home/dan/data/IEEG/proposal/001.zarr')
     before=hashes(source/'patient_info')
     specs=resolve_metrics(ROOT/'pyspi/workflow/reviewed.yaml',sampling_rate_hz=2048)
     chosen=[]

@@ -189,7 +189,7 @@ over all windows. The approved focused experiment therefore prioritizes changes
 in recording-mean connections, within-patient connection rankings, and runtime,
 with temporal localization secondary. Noise reduction by averaging must be
 distinguished from estimator bias, which can persist in the mean. The supplied
-`/home/dan/data/IEEG/connectivity` stores contain electrode metadata/EZ targets
+`/home/dan/data/IEEG/proposal` stores contain electrode metadata/EZ targets
 for 69 patients; matching raw EDFs are in the adjacent `baseline_edfs` directory.
 The exploratory pilot uses a small contact sample from five full recordings
 selected by acquisition rate/contact count, without using EZ labels. It cannot

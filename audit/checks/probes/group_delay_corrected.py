@@ -117,7 +117,7 @@ def eeg(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("part", choices=("timing", "eeg"))
-    parser.add_argument("--root", type=Path, default=Path("/home/dan/data/IEEG/connectivity"))
+    parser.add_argument("--root", type=Path, default=Path("/home/dan/data/IEEG/proposal"))
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     result = timing() if args.part == "timing" else eeg(args.root)
