@@ -673,6 +673,25 @@ a batch commits. Files per patient therefore increase with smaller batches.
 Representative measurements and verification are recorded in
 [execution_results.json](../tests/workflow/execution_results.json).
 
+### Archiving finished patients during a run
+
+`python -m pyspi.workflow archive-completed EXPERIMENT.yaml` can run at any time,
+including while the experiment is running. Each patient whose groups all say
+`complete` becomes one `<pid>.tar.zst` plus `<pid>.tar.zst.sha256` in
+`<output root>-archives/`, next to the dataset (or output) directory. The archive
+is tested before anything is removed: zstd's integrity check, and a file list
+identical to the patient folder. Then each run's `run.json` is marked `archived`
+with the archive name and checksum, and only its `batches/` folder is deleted.
+`run.json`, `recording.json` and the patient metadata stay. Unfinished patients
+are left alone, and rerunning finishes any patient a previous call stopped
+partway through.
+
+Resume skips runs marked `archived`, and a fresh run still refuses, because the
+output exists. A run whose batches disappeared without that mark still fails
+resume. Extracted archives are ordinary complete runs. Download with
+`rsync -a --partial <archives>/ <destination>/`, then check with
+`sha256sum -c *.sha256` in the destination.
+
 ## Calibration and runtime estimates
 
 `estimate CONFIG` prints, per recording, the channel count, planned windows,

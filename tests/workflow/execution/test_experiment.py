@@ -142,3 +142,49 @@ def test_group_profile_includes_all_groups_and_process_memory(experiment_file, t
     assert len(report['runs']) == 3
     assert report['process_tree_memory']['peak_rss_mib'] > 0
     assert report['preparation_cache'][0]['base_misses'] == 1
+
+
+@pytest.mark.skipif(__import__('shutil').which('zstd') is None, reason='archive-completed needs zstd')
+def test_archive_completed_frees_batches_and_resume_skips(experiment_file, tmp_path):
+    import hashlib
+    import json
+    import subprocess
+    from pyspi.workflow._archive import archive_completed
+    path = experiment_file()
+    experiment = load_experiment(path)
+    run_experiment(replace(experiment, groups=experiment.groups[:1]), max_windows=1)
+    [unfinished] = archive_completed(path)
+    assert unfinished['status'] == 'unfinished'
+    result = run_experiment(experiment, max_windows=1, resume=True)
+    runs = [Path(record['path']) for record in result['runs']]
+    before = {p: {m: open_run(p).load(m) for m in open_run(p).metrics} for p in runs}
+
+    [done] = archive_completed(path)
+    assert done['status'] == 'archived'
+    archive = Path(done['archive'])
+    assert archive.name == f"{done['patient_id']}.tar.zst"
+    assert archive.with_name(archive.name + '.sha256').read_text().split() == [done['sha256'], archive.name]
+    assert hashlib.sha256(archive.read_bytes()).hexdigest() == done['sha256']
+    for run_path in runs:
+        manifest = json.loads((run_path/'run.json').read_text())
+        assert manifest['state'] == 'archived' and manifest['archive']['sha256'] == done['sha256']
+        assert not (run_path/'batches').exists()
+
+    # The archive holds ordinary complete runs with the same values.
+    output = experiment.groups[0][1].output_directory
+    restored = tmp_path/'restored'
+    restored.mkdir()
+    subprocess.run(f'zstd -dc -q {archive} | tar -xf - -C {restored}', shell=True, check=True)
+    for run_path in runs:
+        copy = open_run(restored/run_path.relative_to(output))
+        assert json.loads((restored/run_path.relative_to(output)/'run.json').read_text())['state'] == 'complete'
+        for metric, values in before[run_path].items():
+            np.testing.assert_array_equal(copy.load(metric), values)
+
+    with patch('pyspi.workflow._shared_prepare.prepare_recording', side_effect=AssertionError('archived runs must not prepare')):
+        resumed = run_experiment(experiment, max_windows=1, resume=True)
+    assert resumed['runs'] == result['runs']
+    assert not any((p/'batches').exists() for p in runs)
+    with pytest.raises(WorkflowError, match='already exists'):
+        run_experiment(experiment, max_windows=1)
+    assert archive_completed(path)[0]['status'] == 'already archived'

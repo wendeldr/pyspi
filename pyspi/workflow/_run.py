@@ -487,6 +487,10 @@ def _run(config, *, resume=False, retry_failures=False, max_windows=None, prepar
                     manifest = read_json(path / "run.json")
                     if not resume:
                         raise WorkflowError(f"output already exists; use --resume or a different run_name: {path}")
+                    if manifest.get("state") == "archived":
+                        # archive-completed moved its batches into a checked archive; nothing is left to do.
+                        output.append(path)
+                        continue
                     if (manifest.get("schema") != RUN_SCHEMA or
                         _compatibility_fields(manifest.get("contract", {})) != _compatibility_fields(contract)):
                         raise WorkflowError(f"incompatible resume configuration/source/environment: {path}")

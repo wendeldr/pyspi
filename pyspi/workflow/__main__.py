@@ -25,6 +25,9 @@ def main(argv=None):
     grouped.add_argument("--resume", action="store_true")
     grouped.add_argument("--retry-failures", action="store_true")
     grouped.add_argument("--max-windows", type=int)
+    archive = commands.add_parser("archive-completed", help="tar+zstd each finished patient of an experiment into "
+                                  "<output root>-archives/, test it, then delete its batches; resume skips them")
+    archive.add_argument("config", help="experiment YAML path")
     export = commands.add_parser("export-selection", help="read legacy Zarr electrode order and match actual EDF headers")
     export.add_argument("store")
     export.add_argument("edf")
@@ -67,6 +70,11 @@ def main(argv=None):
             from ._profile import profile_experiment
             result = profile_experiment(args.config, max_windows=args.max_windows, report_path=args.report)
             print(json.dumps({key: result[key] for key in ("recording_windows", "elapsed_seconds", "process_tree_memory")}, indent=2))
+            return 0
+        if args.command == "archive-completed":
+            from ._archive import archive_completed
+            for item in archive_completed(args.config):
+                print(f"{item['patient_id']}  {item['status']}" + (f"  {item['archive']}" if "archive" in item else ""))
             return 0
         if args.command in ("preflight-experiment", "run-experiment"):
             from .experiment import preflight_experiment, run_experiment
