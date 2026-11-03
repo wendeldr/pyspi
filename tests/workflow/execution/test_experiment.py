@@ -188,3 +188,8 @@ def test_archive_completed_frees_batches_and_resume_skips(experiment_file, tmp_p
     with pytest.raises(WorkflowError, match='already exists'):
         run_experiment(experiment, max_windows=1)
     assert archive_completed(path)[0]['status'] == 'already archived'
+    # Deleting the archive after downloading it leaves the patient archived.
+    archive.unlink()
+    archive.with_name(archive.name + '.sha256').unlink()
+    [again] = archive_completed(path)
+    assert again['status'] == 'already archived' and again['sha256'] == done['sha256']

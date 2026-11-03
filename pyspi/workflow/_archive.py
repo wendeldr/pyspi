@@ -13,7 +13,8 @@ without that mark still fails resume, as before.
 Rerunning is safe. Patients already archived are skipped, unfinished ones are
 left alone, and a run interrupted between steps is finished from the step it
 reached. Download with ``rsync -a --partial <archives>/ <destination>/`` and check
-with ``sha256sum -c *.sha256`` in the destination.
+with ``sha256sum -c *.sha256`` in the destination. A downloaded, checked archive
+may then be deleted here; later runs still report its patient as already archived.
 """
 
 from dataclasses import replace
@@ -111,12 +112,19 @@ def archive_completed(config):
             status = "not started" if all(s is None for s in states) else "unfinished"
             results.append({"patient_id": patient, "status": status})
             continue
+        if all(s == "archived" for s in states):
+            # Done earlier. The archive may since have been downloaded and deleted here,
+            # so report it from the manifests instead of requiring the file.
+            recorded = read_json(runs[0] / "run.json")["archive"]
+            results.append({"patient_id": patient, "status": "already archived",
+                            "archive": str(archive), "sha256": recorded["sha256"]})
+            continue
         digest = _recorded_digest(archive)
         if "archived" in states and digest is None:
             raise WorkflowError(f"{patient}: runs are marked archived but {archive} or its .sha256 is missing")
         if digest is not None and "archived" not in states and _sha256(archive) != digest:
             digest = None  # an archive left by an interrupted earlier attempt that does not match; rebuild it
-        status = "already archived" if all(s == "archived" for s in states) else "archived"
+        status = "archived"
         if digest is None:
             digest = _write_archive(root, archive)
         for path in runs:
