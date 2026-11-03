@@ -4,7 +4,8 @@
 # Home is /home2/wendeldr (NFS). Nothing is written under / : scratch and TMPDIR
 # go to ~/tmp/pyspi; outputs go to the data lake's dataset_dir
 # (~/data/IEEG/connectivity), archives to ~/data/IEEG/connectivity-archives.
-# workers: 32 is a starting value; set it from the timing run (uc_server_timing.yaml).
+# workers: 48, set from the 111 timing run (uc_server_timing.yaml): 3.1 GiB per worker
+# and ~84% efficiency at 32; 48 leaves memory and ~16 cores for other users.
 version: 1
 output_dtype: float32
 recordings:
@@ -228,7 +229,7 @@ preprocessing: {detrend: true, zscore: true}
 output_batch_mib: 4096
 execution:
   # Window workers per group; patients and groups run one after another.
-  workers: 32
+  workers: 48
   threads_per_worker: 1
   spectral_cache_mib: 256
   # Disk filesystem, not /tmp (which may be a small RAM-backed filesystem).
