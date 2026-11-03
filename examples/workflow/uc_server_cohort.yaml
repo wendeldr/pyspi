@@ -238,7 +238,10 @@ sharing:
   preparation_cache_mib: 16384
 run_name: final-reviewed
 dataset:
-  data_lake_config: /home2/wendeldr/git/seeg-data-lake/config.toml
+  # Server copy of config.toml with /home/dan/ -> /home2/wendeldr/ (on the server
+  # /home/dan is /raid/home/dan, which does not hold the data):
+  #   sed 's#/home/dan/#/home2/wendeldr/#g' config.toml > config_uc.toml
+  data_lake_config: /home2/wendeldr/git/seeg-data-lake/config_uc.toml
 groups:
   car-normalized:
     metrics: {config: /home2/wendeldr/git/pyspi/pyspi/workflow/reviewed.yaml}
