@@ -17,6 +17,9 @@ from ._segments import (FILTER_FIRST, bridge, check_segments, cut, details as se
 
 FIR = dict(method="fir", phase="zero", fir_window="hamming", fir_design="firwin",
            filter_length="auto")
+SLOW_HZ = .5      # resample(): content below this is interpolated, the rest goes through the polyphase filter
+SLOW_PART = f"below {SLOW_HZ} Hz, linear interpolation"
+ROWS = 32         # channels converted at a time, to bound the extra memory
 
 
 def harmonics(rate, notch):
@@ -27,6 +30,40 @@ def harmonics(rate, notch):
     line = notch["line_frequency_hz"]
     return [k * line for k in range(1, int(float(rate) / 2 / line) + 1)
             if margin < k * line < float(rate) / 2 - margin]
+
+
+def resample(values, rate, target):
+    """values (channels, samples) at rate, converted to target; values is used as scratch.
+
+    The polyphase filter leaves a copy of each component, about 1/3000 of its
+    size, around every multiple of the source rate. When the rate does not
+    divide the target those copies of the slowest content fall inside the
+    passband: from 2000 to 2048 Hz at 48 Hz, then 96 and 144 Hz. A DC-coupled
+    export carries an electrode offset of tens of mV that drifts by several mV
+    over minutes, which becomes 10 to 40 µV of 48 Hz ripple on a signal of
+    30 µV. So the slow part (a low-pass at SLOW_HZ, which keeps the offset and
+    its drift) is taken out, the rest is converted by the polyphase filter, and
+    the slow part is put back by linear interpolation, whose own copies of
+    content this slow are below 1e-6 of its size. Nothing is removed from the
+    signal: the result is the conversion without the ripple.
+    """
+    import mne
+    quiet = dict(n_jobs=1, verbose="ERROR")
+    rate = float(rate)
+    out = None
+    for start in range(0, len(values), ROWS):
+        fast = values[start:start + ROWS]
+        slow = mne.filter.filter_data(fast, rate, None, SLOW_HZ, copy=True, **quiet, **FIR)
+        fast -= slow
+        fast = mne.filter.resample(fast, up=target, down=rate, method="polyphase", **quiet)
+        if out is None:
+            out = np.empty((len(values), fast.shape[1]))
+            # The last output samples can lie up to one source sample past the last source sample.
+            before, after = np.arange(values.shape[1] + 1) / rate, np.arange(fast.shape[1]) / target
+        slow = np.concatenate([slow, 2 * slow[:, -1:] - slow[:, -2:-1]], axis=1)
+        for row, (f, s) in enumerate(zip(fast, slow), start):
+            out[row] = f + np.interp(after, before, s)
+    return out
 
 
 def reference_names(names, reference):
@@ -133,8 +170,7 @@ def prepare_recording(recording, cfg, *, channels=None, bands=None):
                         notch_widths=cfg.notch["width_hz"], trans_bandwidth=cfg.notch["transition_hz"],
                         n_jobs=1, copy=False, verbose="ERROR", **FIR)
         if rate != cfg.sampling_rate_hz:
-            values = mne.filter.resample(values, up=target, down=float(rate), method="polyphase",
-                                        n_jobs=1, verbose="ERROR")
+            values = resample(values, rate, target)
         if values.shape[1] != expected_samples:
             raise WorkflowError("resampled native-rate groups have inconsistent sample counts")
         prepared[[p for p, _ in members]] = values
@@ -191,7 +227,8 @@ def _details(cfg, reference, data, names, taps, group_details, extra=None):
             "bandpass": {"low_hz": low, "high_hz": high, **FIR, "taps": len(taps),
                          "lower_transition_hz": min(max(low * .25, 2), low),
                          "upper_transition_hz": min(max(high * .25, 2), target / 2 - high)},
-            "notch": {**cfg.notch, **FIR}, "resampling_method": "polyphase", **(extra or {})}
+            "notch": {**cfg.notch, **FIR}, "resampling_method": "polyphase",
+            "resampling_slow_part": SLOW_PART, **(extra or {})}
 
 
 def _unreferenced(cfg, bands, prepared, names, spans, segments, taps, group_details, started):
@@ -257,7 +294,8 @@ def _finish(cfg, bands, data, names, output_names, plan, taps, group_details, st
                "bandpass": {"low_hz": low, "high_hz": high, **FIR, "taps": len(taps),
                             "lower_transition_hz": min(max(low * .25, 2), low),
                             "upper_transition_hz": min(max(high * .25, 2), target / 2 - high)},
-               "notch": {**cfg.notch, **FIR}, "resampling_method": "polyphase", **(extra or {})}
+               "notch": {**cfg.notch, **FIR}, "resampling_method": "polyphase",
+               "resampling_slow_part": SLOW_PART, **(extra or {})}
     if plan is not None:
         details["reference_geometry"] = reference_details(names, plan)
     band_directory = (TemporaryDirectory(prefix="pyspi-continuous-bands-", dir=scratch_directory(cfg))

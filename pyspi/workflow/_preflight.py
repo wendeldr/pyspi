@@ -8,7 +8,7 @@ from ._config import Configuration, WorkflowError, load_config
 from ._edf import read_header, select_channels
 from ._metrics import metric_input_problems, resolve_metrics
 from ._windows import plan_windows
-from ._prepare import reference_names
+from ._prepare import SLOW_PART, reference_names
 from ._reference import reference_plan
 from ._adaptive_reference import resolve_reference
 from ._bands import required_bands
@@ -46,7 +46,7 @@ class PreflightReport:
                 "preparation": {"bandpass": {"low_hz": cfg.bandpass[0], "high_hz": cfg.bandpass[1]},
                                 "notch": cfg.notch, "reference": cfg.reference,
                                 "continuous_bands_hz": required_bands(self.metrics, cfg),
-                                "resampling_method": "polyphase"},
+                                "resampling_method": "polyphase", "resampling_slow_part": SLOW_PART},
                 "dataset_directory": str(cfg.dataset_directory) if cfg.dataset_directory is not None else None,
                 "output_directory": str(cfg.output_directory) if cfg.output_directory is not None else None,
                 "metrics": [metric.as_dict() for metric in self.metrics], "recordings": recordings}

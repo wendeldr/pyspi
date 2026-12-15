@@ -1,0 +1,42 @@
+┌────────────────────────────┬────────┬────────┐
+│           scope            │  time  │ stored │
+├────────────────────────────┼────────┼────────┤
+│ per recording (mean of 72) │ 3.5 h  │ 8.1 GB │
+├────────────────────────────┼────────┼────────┤
+│ all 72 recordings          │ 10.5 d │ 582 GB │
+└────────────────────────────┴────────┴────────┘
+
+
+
+
+
+From the repo root, pass the same workflow YAML you would give run:
+
+.venv/bin/python -m pyspi.workflow estimate workflow.yaml
+.venv/bin/python -m pyspi.workflow estimate workflow.yaml --json
+
+That is all you need day to day. What happens:
+
+- The first call on a config measures a calibration and saves it as workflow.yaml.calibration.json next to the YAML. For the reviewed preset that takes about a minute on a 118-channel recording and about five on a 254-channel one.
+- Later calls reuse that file and finish in seconds, since they only read EDF headers.
+- It recalibrates by itself when the metric set, window length, detrend/zscore or thread count in the config change. Changing workers, output path or the list of EDFs does not trigger a recalibration.
+
+New patients. Point the config's edf_glob or edf_directory at the folder holding the new EDFs and run estimate again. The output ends with a Per recording (mean) line you can multiply by the number of patients, plus the full-set total.
+
+Rebuilding the numbers on demand, for example after pulling code changes or to time more windows per point:
+
+.venv/bin/python -m pyspi.workflow calibrate workflow.yaml --windows-per-point 3
+
+Optional flags there: --channels 8,32,all, --budget-seconds 1200, and --synthetic when no EDF is at hand. The cohort config I used today is at /home/dan/data/temporary/estimator/cohort.yaml with its calibration beside it, so you can copy it as a starting point.
+
+Until the branch is merged, run these from the worktree at /home/dan/git/pyspi/.claude/worktrees/config-estimator rather than the main checkout.
+
+
+
+In run, each worker is a separate spawned process that holds its own Calculator and computes one whole window at a time, all metrics for that window. The parent hands out windows one per worker, collects the results, and does everything else serially: EDF preparation before the loop, writing each batch to disk after it. Recordings are always processed one after another, never in parallel.
+
+threads_per_worker is a separate setting for the BLAS thread count inside each worker. The performance review found that two threads changed graphical-lasso results, so the reviewed run keeps it at one.
+
+In the estimate, that is why only the compute column changes with workers: compute is divided by workers × 0.9, while prepare and output stay the same because the parent does them alone.
+
+Memory is the limit on how many workers you can afford. The measured four-window profile showed about 1.6 GB per worker plus about 1.2 GB for the parent at 118 channels, and that grows with channel count. The existing estimate-resources subcommand gives a worker ceiling from those peaks and the free memory you want to leave for other jobs.

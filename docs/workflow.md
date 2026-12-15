@@ -328,7 +328,8 @@ The continuous preparation order is fixed:
 
 1. Select and order retained channels.
 2. Apply native-rate MNE FIR harmonic notches.
-3. Resample mismatches using MNE polyphase, before windowing.
+3. Resample mismatches using MNE polyphase, before windowing. Content below
+   0.5 Hz is interpolated separately (see below).
 4. Apply continuous MNE zero-phase FIR bandpass at the target rate.
 5. Filter the continuous band views (below) from the unreferenced bandpassed signal.
 6. Apply the configured reference to the bandpassed signal and to each band view.
@@ -390,6 +391,32 @@ reference pool, rates, settings, and emitted preparation warnings are saved.
 Short recordings can produce MNE filter-length warnings. Upsampling cannot
 restore frequencies missing at acquisition; low-rate recordings can still be
 resampled to the common target and use the same final bandpass.
+
+Resampling treats the slowest content separately (`resample` in `_prepare.py`).
+The polyphase filter leaves a copy of each component, about 1/3000 of its size,
+around every multiple of the source rate. From a rate that does not divide the
+target those copies of the slow content fall inside the passband: 2000 to
+2048 Hz puts them at 48 Hz, then 96 and 144 Hz. DC-coupled exports carry an
+electrode offset of tens of mV that drifts by several mV over minutes. On eight
+contacts of recording 175 (offsets 12 to 142 mV, drift 1.5 to 7 mV, signal 24
+to 70 µV rms) plain polyphase conversion added 4 to 44 µV rms at 48 Hz;
+subtracting each channel's mean first still left 0.3 to 1.2 µV, because of the
+drift. So a low-pass at 0.5 Hz takes the slow part out, the rest goes through
+the polyphase filter, and the slow part is put back by linear interpolation,
+which is exact to about 1e-6 for content this slow. Nothing is removed from the
+signal. On those contacts 48, 96 and 144 Hz then match the same recording
+filtered at its native 2000 Hz to 0.001 µV.
+
+This applies to every resampled recording and to none that is already at the
+target rate, whose prepared signal is bit for bit what it was. For 512 Hz
+recordings the copies lie at 512 Hz, in the upper transition of a 500 Hz
+bandpass; removing them changed recording 037 by 0.005 to 0.03 µV rms. A
+1024 Hz recording (001) changed by at most 0.0002 µV rms. Preparation details
+record the treatment as `resampling_slow_part`.
+
+Recordings at 2000 Hz therefore run with `sampling_rate_hz: 2048` like the
+rest: the same metric configuration, window length in samples and output
+names as every other recording.
 
 `reference` is explicitly `none`, `car`, or a mapping:
 
